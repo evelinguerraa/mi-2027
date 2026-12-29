@@ -59,6 +59,12 @@ nav a[aria-current]{background:var(--metal);color:var(--sobre);font-weight:700}
 .hecha .bola{background:var(--metal);color:var(--sobre);box-shadow:0 0 16px var(--luz)}
 .hecha .txt{color:var(--suave)}
 .tarea .saca{border:0;background:none;color:var(--suave);font-size:14px;padding:8px}
+.dato{display:block;color:var(--oro2);font-size:15px;font-weight:600}
+.abierta{border-bottom:0}
+.casilleros{display:grid;gap:10px;padding:0 0 16px 44px;border-bottom:1px solid var(--linea)}
+.casilleros label{display:grid;gap:5px;font-size:15px;color:var(--suave)}
+#cartel{position:fixed;z-index:6;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 32px);background:var(--metal);color:var(--sobre);font-weight:700;border-radius:14px;padding:12px 18px;box-shadow:0 6px 30px var(--luz);opacity:0;transform:translate(-50%,16px);transition:.25s;pointer-events:none}
+#cartel.ver{opacity:1;transform:translate(-50%,0)}
 .fila{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .fila input{flex:1 1 100%}
 .fila button{flex:1}
@@ -117,6 +123,7 @@ nav a[aria-current]{background:var(--metal);color:var(--sobre);font-weight:700}
 </head>
 <body>
 <main id="app"></main>
+<div id="cartel" role="status"></div>
 <nav id="menu" aria-label="Secciones" hidden></nav>
 <script>
 'use strict';{
@@ -194,13 +201,36 @@ const copa=f=>{const c=cuenta(f);return c.de>0&&c.ok===c.de};
 
 function chispas(e,muchas){const r=e.currentTarget.getBoundingClientRect(),x=r.left+16,y=r.top+r.height/2;
  for(let i=0;i<(muchas?44:14);i++){const c=h('span',{class:'chispa','aria-hidden':'true',style:'left:'+x+'px;top:'+y+'px;font-size:'+(10+Math.random()*16)+'px;--x:'+(Math.random()-.35)*(muchas?560:210)+'px;--y:'+(Math.random()-.6)*(muchas?520:210)+'px'},'★');document.body.append(c);setTimeout(()=>c.remove(),1000)}}
+// Lo que una tarea pide anotar: el casillero aparece debajo y al guardar se marca sola
+function pide(t){if(!t.videos)return t.pide||[];const m=mesVideos(hoy()),v=S.videos[m]||{},n=mesDe(m);
+ if(!v.m)return[{ruta:['videos',m,'m'],t:'¿Cuántos videos querés para '+n+'?'}];
+ return v.h>=v.m&&!hecha(hoy(),t)?[]:[{ruta:['videos',m,'h'],t:'¿Cuántos videos de '+n+' llevás programados en total?',ahora:v.h||0,mes:m}]}
+// Compara el último número con el anterior: la cuenta la hace la pantalla
+function cambio(k){const o=S.nums[k]||{},f=Object.keys(o).sort();if(f.length<2||o[f[f.length-2]].t)return'';const a=f[f.length-2],x=Math.round((o[f[f.length-1]].v-o[a].v)*10)/10;
+ return x>0?'Subiste '+nro(x)+' desde el '+corta(a)+'.':x<0?'Bajaste '+nro(-x)+' desde el '+corta(a)+'.':'Igual que el '+corta(a)+'.'}
+// Se anota el total; con un + adelante, se suma a lo último
+function interpretar(k,s){const v=leerNro(s),u=ult(k);if(!isFinite(v))return{};if(s.trim()[0]==='+')return{v:(u?u.v:0)+v};
+ if(u&&u.v>=100&&v<u.v/2)return{mal:'Lo último eran '+nro(u.v)+'. Si '+nro(v)+' son nuevos, escribí +'+v+'.'};return{v}}
+function resumen(p){if(p.mes){const v=S.videos[p.mes]||{};return'Van '+nro(v.h||0)+' de '+nro(v.m)+'.'+(v.h<v.m?' Faltan '+nro(v.m-v.h)+'.':' ¡Mes completo!')}
+ if(!p.num)return'';const u=ult(p.num);if(!u)return'';const m=plan.metas.find(x=>x.id===p.num),q=m&&m.pasos&&m.pasos.find(x=>u.v<x[0]);
+ return(p.r||'{v}').replace('{v}',nro(u.v))+(q?' (faltan '+nro(q[0]-u.v)+' para '+nro(q[0])+')':'')+'. '+cambio(p.num)}
+function casilleros(f,t,pi){return h('form',{class:'casilleros',onsubmit:e=>{e.preventDefault();const cs=[];
+   for(let i=0;i<pi.length;i++){const p=pi[i],id='t-'+t.id+'-'+i,s=borr[id]||'',x=p.num?interpretar(p.num,s):{v:s.trim()[0]==='+'?(p.ahora||0)+leerNro(s):leerNro(s)};
+    if(x.mal){$(id).focus();avisar(x.mal);return}if(isFinite(x.v))cs.push([p.ruta||['nums',p.num,hoy()],p.num?{v:x.v}:x.v])}
+   if(!cs.length){$('t-'+t.id+'-0').focus();avisar('Poné un número y tocá Guardar.');return}
+   pi.forEach((p,i)=>delete borr['t-'+t.id+'-'+i]);
+   const c=cuenta(f);chispas(e,c.ok+1===c.de);poner(...cs,[t.hito?['hitos',t.hito]:['dias',f,'ok',t.id],t.hito?f:1]);avisar('¡Anotado! '+pi.map(resumen).filter(Boolean).join(' '))}},
+  pi.map((p,i)=>{const id='t-'+t.id+'-'+i,u=p.num?ult(p.num):null,a=p.ahora!=null?p.ahora:u&&u.v;return h('label',{for:id},p.t,campo(id,{type:'text',inputmode:'tel',autocomplete:'off',placeholder:a!=null?'La última vez: '+nro(a):'Escribí el número'}))}),
+  h('button',{class:'lleno'},'Guardar'))}
+let relojAviso=0;function avisar(t){const e=$('cartel');e.textContent=t;e.classList.add('ver');clearTimeout(relojAviso);relojAviso=setTimeout(()=>e.classList.remove('ver'),4200)}
 function marcar(e,f,t){const ya=hecha(f,t),c=cuenta(f);if(!ya)chispas(e,c.ok+1===c.de);
- poner(t.hito?[['hitos',t.hito],ya?null:f]:[['dias',f,'ok',t.id],ya?null:1])}
+ poner(t.hito?[['hitos',t.hito],ya?null:f]:[['dias',f,'ok',t.id],ya?null:1]);
+ const d=cuenta(f);avisar(ya?'Lo desmarqué. Vas '+d.ok+' de '+d.de+'.':d.ok===d.de?'¡Copa del día! 🏆':'★ ¡Bien! Vas '+d.ok+' de '+d.de+'.')}
 
 function voz(){const f=hoy(),c=cuenta(f),a=reg(f).animo,V=plan.voz,ay=mas(f,-1),y=cuenta(ay),p=tareas(f).find(t=>!hecha(f,t));
  const di=(k,d)=>[V[k].replace('{una}',p?p.t:'').replace('{ok}',c.ok).replace('{de}',c.de),d];
  if(!c.de)return di('nada');if(c.ok===c.de)return di('copa');
- if(f===plan.inicio)return di('bienvenida');
+ if(f===plan.inicio&&!c.ok)return di('bienvenida');
  if(a==='Mal día'||a==='Cansada')return di('suave');
  if(c.ok)return di('sigue');
  if(new Date().getHours()>=17)return di('reto',1);
@@ -212,9 +242,9 @@ function dibujoCopa(p){const e=h('div',{role:'img','aria-label':'Copa llena al '
  const n=e.querySelector('#nivel');n.style.transform='translateY('+(1-pAntes)*88+'px)';requestAnimationFrame(()=>requestAnimationFrame(()=>{n.style.transform='translateY('+(1-p)*88+'px)'}));pAntes=p;return e}
 
 function verHoy(){const f=sel,H=hoy(),d=reg(f),c=cuenta(f),fut=f>H,es=f===H,v=es?voz():null,dia=DIAS[fecha(f).getDay()];
- const fila=t=>h('div',{class:'tarea'+(hecha(f,t)?' hecha':'')},
-  h('button',{type:'button','aria-pressed':String(hecha(f,t)),disabled:fut,onclick:e=>marcar(e,f,t)},h('span',{class:'bola','aria-hidden':'true'},'★'),h('span',{class:'txt'},t.t)),
-  !hecha(f,t)&&h('button',{type:'button',class:'saca','aria-label':'Sacar de este día: '+t.t,onclick:()=>poner([['dias',f,'no',t.id],1])},'No va'));
+ const fila=t=>{const ya=hecha(f,t),pi=es?pide(t):[];return[h('div',{class:'tarea'+(ya?' hecha':'')+(pi.length&&!ya?' abierta':'')},
+  h('button',{type:'button','aria-pressed':String(ya),disabled:fut,onclick:e=>{if(pi.length&&!ya){$('t-'+t.id+'-0').focus();return}marcar(e,f,t)}},h('span',{class:'bola','aria-hidden':'true'},'★'),h('span',{class:'txt'},t.t,ya&&pi.length>0&&h('span',{class:'dato'},pi.map(resumen).filter(Boolean).join(' ')))),
+  !ya&&h('button',{type:'button',class:'saca','aria-label':'Sacar de este día: '+t.t,onclick:()=>poner([['dias',f,'no',t.id],1])},'No va')),pi.length>0&&!ya&&casilleros(f,t,pi)]};
  const grupo=(g,n)=>{const l=tareas(f).filter(t=>t.g===g);return l.length?[h('p',{class:'grupo'},n),l.map(fila)]:[]};
  const sumar=g=>()=>{const t=(borr.nueva||'').trim();if(!t){$('nueva').focus();return}delete borr.nueva;poner([['dias',f,'extra','x'+Date.now()],{t,g}])};
  const nota=campo('nota-'+f,{rows:3,maxlength:500,'aria-label':'Algo que quieras dejar anotado',placeholder:'Si querés, dejá algo anotado',onchange:e=>{delete borr['nota-'+f];poner([['dias',f,'nota'],e.target.value||null])}},'textarea');if(borr['nota-'+f]==null)nota.value=d.nota||'';
@@ -232,14 +262,14 @@ const barra=x=>h('div',{class:'barra','aria-hidden':'true'},[].concat(x).map(y=>
 const numero=(t,de)=>h('p',null,h('span',{class:'num metal'},t),h('span',{class:'de'},' '+de));
 function leerNro(s,dec){return dec?parseFloat(s.replace(/[^\d.,]/g,'').replace(',','.')):parseInt(s.replace(/,\d*$/,'').replace(/\D/g,''),10)}
 function anotar(id,texto,fn,dec){return h('form',{class:'anotar',onsubmit:e=>{e.preventDefault();const v=leerNro(borr[id]||'',dec);if(!isFinite(v)){$(id).focus();return}delete borr[id];fn(v)}},campo(id,{type:'text',inputmode:'decimal','aria-label':texto,placeholder:texto,autocomplete:'off'}),h('button',{class:'lleno'},'Anotar'))}
-const anotarNum=(k,texto,dec)=>anotar('n-'+k,texto,v=>poner([['nums',k,hoy()],{v}]),dec);
+const anotarNum=(k,texto,dec)=>dec?anotar('n-'+k,texto,v=>{poner([['nums',k,hoy()],{v}]);avisar('¡Anotado! '+cambio(k))},true):h('form',{class:'anotar',onsubmit:e=>{e.preventDefault();const id='n-'+k,x=interpretar(k,borr[id]||'');if(x.mal)avisar(x.mal);if(x.v==null){$(id).focus();return}delete borr[id];poner([['nums',k,hoy()],{v:x.v}]);avisar('¡Anotado! '+cambio(k))}},campo('n-'+k,{type:'text',inputmode:'tel','aria-label':texto,placeholder:texto,autocomplete:'off'}),h('button',{class:'lleno'},'Anotar'));
 const alDia=u=>h('p',{class:'suave'},'Dato tuyo del '+corta(u.f)+'/'+u.f.slice(0,4));
 const hitos=m=>(m.hitos||[]).map(x=>{const ok=S.hitos[x.id];return h('button',{type:'button',class:'hito'+(ok?' hecha':''),'aria-pressed':String(!!ok),onclick:e=>{if(!ok)chispas(e);poner([['hitos',x.id],ok?null:hoy()])}},h('span',{class:'bola','aria-hidden':'true'},'★'),h('span',{class:'txt'},x.t))});
 
 function tarjeta(m){const pl=v=>(m.pre||'')+nro(v),u=ult(m.id);let c=[];
  if(m.tipo==='escalones'){if(!u)c=[h('p',{class:'falta'},'Falta el primer número')];else{let a=0;const xs=m.pasos.map(p=>{const x=(u.v-a)/(p[0]-a);a=p[0];return x}),p=m.pasos.find(q=>u.v<q[0]),q=p&&entre(hoy(),p[1]);
    c=[numero(u.t||pl(u.v),m.de),barra(xs),m.pasos.length>1&&h('div',{class:'pasos'},m.pasos.map(q=>h('span',null,pl(q[0])))),
-    h('p',null,p?(m.pasos.length>1?'Próximo escalón: ':'La meta: ')+pl(p[0])+' al '+corta(p[1])+'. '+(u.t?'':'Faltan '+pl(p[0]-u.v)+'. ')+(q>=0?quedan(q):'La fecha ya pasó: hay que acomodarla.'):'¡Meta cumplida! 🏆'),alDia(u)]}
+    h('p',null,p?(m.pasos.length>1?'Próximo escalón: ':'La meta: ')+pl(p[0])+' al '+corta(p[1])+'. '+(u.t?'':'Faltan '+pl(p[0]-u.v)+'. ')+(q>=0?quedan(q):'La fecha ya pasó: hay que acomodarla.'):'¡Meta cumplida! 🏆'),cambio(m.id)&&h('p',{class:'dato'},cambio(m.id)),alDia(u)]}
   c.push(hitos(m),anotarNum(m.id,m.pregunta))}
  if(m.tipo==='baja'&&u){const r=Math.round((u.v-m.hasta)*10)/10,L=lunes(hoy());
   c=[numero(u.t||pl(u.v),m.de),barra((m.desde-u.v)/(m.desde-m.hasta)),h('p',null,r<=0?'¡Llegaste! Ahora, a sostenerlo. 🏆':'Arrancaste en '+m.desde+'. '+(u.t?m.faltaTexto:'Faltan '+nro(r))+'. Fecha: '+corta(m.fecha)+'.'),
