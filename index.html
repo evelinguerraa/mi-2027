@@ -66,6 +66,7 @@ nav a[aria-current]{background:var(--metal);color:var(--sobre);font-weight:700}
 .casilleros.suelto{padding:8px 0 4px;border-bottom:0}
 .nota{display:grid;gap:10px}.nota p,.notas p{margin:0}.escrito{white-space:pre-wrap;overflow-wrap:anywhere}.fila2{display:flex;gap:8px}.fila2 button{flex:1}
 .notas{margin-top:18px}.notas div{margin-top:12px}
+.sumar{display:grid;gap:10px;margin-top:16px}.sumar label{font-weight:700}.sumar p{margin:0}
 .red{margin-top:12px}.red p{margin:0 0 6px}
 #cartel{position:fixed;z-index:6;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 32px);background:var(--metal);color:var(--sobre);font-weight:700;border-radius:14px;padding:12px 18px;box-shadow:0 6px 30px var(--luz);opacity:0;transform:translate(-50%,16px);transition:.25s;pointer-events:none}
 #cartel.ver{opacity:1;transform:translate(-50%,0)}
@@ -262,16 +263,16 @@ function cajaNota(f){const v=reg(f).nota,id='nota-'+f;
 function verHoy(){const f=sel,H=hoy(),d=reg(f),c=cuenta(f),fut=f>H,es=f===H,v=es?voz():null,dia=DIAS[fecha(f).getDay()];
  const fila=t=>{const ya=hecha(f,t),pi=es?pide(t):[];return[h('div',{class:'tarea'+(ya?' hecha':'')+(pi.length&&!ya?' abierta':'')},
   h('button',{type:'button','aria-pressed':String(ya),disabled:fut,onclick:e=>{if(pi.length&&!ya){$('t-'+t.id+'-0').focus();return}marcar(e,f,t)}},h('span',{class:'bola','aria-hidden':'true'},'★'),h('span',{class:'txt'},t.t,ya&&pi.length>0&&h('span',{class:'dato'},pi.map(resumen).filter(Boolean).join(' ')))),
-  !ya&&h('button',{type:'button',class:'saca','aria-label':'Sacar de este día: '+t.t,onclick:()=>poner([['dias',f,'no',t.id],1])},'No va')),pi.length>0&&!ya&&casilleros(f,t,pi)]};
+  !ya&&h('button',{type:'button',class:'saca','aria-label':'Sacar de este día: '+t.t,onclick:()=>{poner([['dias',f,'no',t.id],1]);avisar('Lo saqué de este día. Abajo lo podés traer de vuelta.')}},'No va')),pi.length>0&&!ya&&casilleros(f,t,pi)]};
  const grupo=(g,n)=>{const l=tareas(f).filter(t=>t.g===g);return l.length?[h('p',{class:'grupo'},n),l.map(fila)]:[]};
- const sumar=g=>()=>{const t=(borr.nueva||'').trim();if(!t){$('nueva').focus();return}delete borr.nueva;poner([['dias',f,'extra','x'+Date.now()],{t,g}])};
+ const sumar=g=>()=>{const t=(borr.nueva||'').trim();if(!t){$('nueva').focus();avisar('Primero escribí qué querés sumar.');return}delete borr.nueva;poner([['dias',f,'extra','x'+Date.now()],{t,g}]);avisar('Sumado a tu lista, en '+(g==='vida'?'Vida':'Trabajo')+'. Cuando lo hagas, marcalo.')};
  const nota=!fut&&cajaNota(f);
  return[h('div',{class:'portada'},h('div',null,h('h1',{class:'metal'},es?plan.titulo:dia+' '+corta(f)),h('p',{class:'lema'},es?plan.lema:fut?'Todavía no llegó. Podés sumar o sacar cosas.':'Hiciste '+c.ok+' de '+c.de+'. Si te faltó marcar algo, marcalo.')),
    dibujoCopa(c.de?c.ok/c.de:0),v&&h('p',{class:'voz'+(v[1]?' dura':''),role:'status'},v[0])),
   h('div',{class:'par'},
    h('section',{class:'caja2'},h('h2',null,es?'Hoy, '+dia.toLowerCase()+' '+corta(f):'Lo de ese día'),grupo('trabajo','Trabajo'),grupo('vida','Vida'),
     Object.keys(d.no||{}).length>0&&h('div',{class:'fila'},h('button',{type:'button',onclick:()=>poner([['dias',f,'no'],null])},'Traer de vuelta lo que saqué')),
-    h('div',{class:'fila'},campo('nueva',{type:'text',maxlength:120,'aria-label':'Sumar algo a este día',placeholder:'Sumar algo más'}),h('button',{type:'button',onclick:sumar('trabajo')},'+ Trabajo'),h('button',{type:'button',onclick:sumar('vida')},'+ Vida')),
+    h('div',{class:'sumar'},h('label',{for:'nueva'},es?'¿Tenés algo más para hacer hoy?':'¿Algo más para ese día?'),campo('nueva',{type:'text',maxlength:120,placeholder:'Por ejemplo: llamar al albañil'}),h('p',{class:'suave'},'Escribilo y elegí dónde va:'),h('div',{class:'fila2'},h('button',{type:'button',onclick:sumar('trabajo')},'Sumar a Trabajo'),h('button',{type:'button',onclick:sumar('vida')},'Sumar a Vida'))),
     !es&&h('div',{class:'fila'},h('button',{type:'button',class:'lleno',onclick:()=>{sel=H;pintar()}},'Volver a hoy'))),
    !fut&&h('section',{class:'caja2'},h('h2',null,'¿Cómo te sentís?'),h('div',{class:'animos'},['Con todo','Bien','Ahí nomás','Cansada','Mal día'].map(a=>h('button',{type:'button','aria-pressed':String(d.animo===a),onclick:()=>poner([['dias',f,'animo'],d.animo===a?null:a])},a))),nota))]}
 
