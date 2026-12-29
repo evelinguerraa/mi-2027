@@ -34,6 +34,7 @@ input,textarea{background:var(--fondo);border:1px solid var(--linea);border-radi
 :focus-visible{outline:3px solid var(--oro2);outline-offset:2px}
 .suave{color:var(--suave);font-size:14px}
 nav{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;background:var(--panel);border-top:1px solid var(--linea);padding:7px 8px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px var(--luz)}
+[hidden]{display:none!important}
 nav a{flex:1;max-width:150px;display:grid;justify-items:center;gap:2px;padding:6px 2px;border-radius:12px;text-decoration:none;color:var(--suave);font-size:13px}
 nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav a[aria-current]{background:var(--metal);color:var(--sobre);font-weight:700}
