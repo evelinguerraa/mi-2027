@@ -189,11 +189,11 @@ const hechoDia=(f,id)=>!!grupoDe(f,'ok')[id];
 function mesVideos(f){const m=f<'2027'?'2027-01':f.slice(0,7);const v=S.videos[m];if(+f.slice(8)<16||f<'2027'||v&&v.m&&!mesListo(v))return m;const d=fecha(m+'-01');d.setMonth(d.getMonth()+1);return iso(d).slice(0,7)}
 // Videos del mes: h = hechos, m = los que quiere, r = programados en cada red
 const redes=()=>plan.redes||[],enRed=(v,x)=>(v.r||{})[x.id]||0,mesListo=v=>v.h>=v.m&&redes().every(x=>enRed(v,x)>=v.m);
-function porRed(v){const q=redes().filter(x=>enRed(v,x)<(v.h||0)).map(x=>x.n+' '+nro((v.h||0)-enRed(v,x)));return q.length?'De los hechos, falta programar: '+q.join(', ')+'.':redes().length&&v.h?'Todos los hechos ya están programados.':''}
+function porRed(v){const q=redes().filter(x=>enRed(v,x)<(v.h||0)).map(x=>x.n+' '+nro((v.h||0)-enRed(v,x)));return q.length?'A Claude le falta programar: '+q.join(', ')+'.':redes().length&&v.h?'Claude ya programó todos los que hiciste.':''}
 function textoVideos(f){const m=mesVideos(f),v=S.videos[m],n=mesDe(m);
  if(f<hoy())return'Videos de '+n;
- if(!v||!v.m)return'Empezar a programar los videos de '+n;
- return mesListo(v)?'Mirar en el celu cómo vienen los videos':v.h>=v.m?'Programar en las redes los videos de '+n:'Seguir con los videos de '+n+(f===hoy()?': '+(v.h||0)+' hechos de '+v.m:'')}
+ if(!v||!v.m)return'Empezar a hacer los videos de '+n;
+ return mesListo(v)?'Mirar en el celu cómo vienen los videos':v.h>=v.m?'Pedirle a Claude que programe los videos de '+n:'Hacer videos de '+n+(f===hoy()?': '+'van '+(v.h||0)+' de '+v.m:'')}
 function tareas(f){const w=fecha(f).getDay(),r=[],no=grupoDe(f,'no');
  for(const t of plan.rutina){if(!t.dias.includes(w)||(t.desde&&f<t.desde))continue;
   if(t.hito){const y=S.hitos[t.hito],a=t.tras&&S.hitos[t.tras];if((y&&y!==f)||(t.tras&&!(a&&a<f)))continue}
@@ -209,15 +209,15 @@ function chispas(e,muchas){const r=e.currentTarget.getBoundingClientRect(),x=r.l
 // Lo que una tarea pide anotar: el casillero aparece debajo y al guardar se marca sola
 function pide(t){if(!t.videos)return t.pide||[];const m=mesVideos(hoy()),v=S.videos[m]||{},n=mesDe(m);
  if(!v.m)return[{ruta:['videos',m,'m'],t:'¿Cuántos videos querés para '+n+'?'}];
- return mesListo(v)&&!hecha(hoy(),t)?[]:pideVideos(m)}
-const pideVideos=m=>{const v=S.videos[m]||{};return[{ruta:['videos',m,'h'],t:'Hechos, en total',ahora:v.h||0,mes:m},...redes().map(x=>({ruta:['videos',m,'r',x.id],t:'Programados en '+x.n,ahora:enRed(v,x)}))]};
+ return v.h>=v.m&&!hecha(hoy(),t)?[]:pideVideos(m).slice(0,1)}
+const pideVideos=m=>{const v=S.videos[m]||{};return[{ruta:['videos',m,'h'],t:'¿Cuántos hiciste vos, en total?',ahora:v.h||0,mes:m},...redes().map(x=>({ruta:['videos',m,'r',x.id],t:'Programados por Claude en '+x.n,ahora:enRed(v,x)}))]};
 // Compara el último número con el anterior: la cuenta la hace la pantalla
 function cambio(k){const o=S.nums[k]||{},f=Object.keys(o).sort();if(f.length<2||o[f[f.length-2]].t)return'';const a=f[f.length-2],x=Math.round((o[f[f.length-1]].v-o[a].v)*10)/10;
  return x>0?'Subiste '+nro(x)+' desde el '+corta(a)+'.':x<0?'Bajaste '+nro(-x)+' desde el '+corta(a)+'.':'Igual que el '+corta(a)+'.'}
 // Se anota el total; con un + adelante, se suma a lo último
 function interpretar(k,s){const v=leerNro(s),u=ult(k);if(!isFinite(v))return{};if(s.trim()[0]==='+')return{v:(u?u.v:0)+v};
  if(u&&u.v>=100&&v<u.v/2)return{mal:'Lo último eran '+nro(u.v)+'. Si '+nro(v)+' son nuevos, escribí +'+v+'.'};return{v}}
-function resumen(p){if(p.mes){const v=S.videos[p.mes]||{};return nro(v.h||0)+' hechos de '+nro(v.m)+'.'+((v.h||0)<v.m?' Faltan '+nro(v.m-(v.h||0))+'.':' ¡Todos hechos!')+' '+porRed(v)}
+function resumen(p){if(p.mes){const v=S.videos[p.mes]||{};return nro(v.h||0)+' hechos de '+nro(v.m)+'.'+((v.h||0)<v.m?' Te faltan hacer '+nro(v.m-(v.h||0))+'.':' ¡Ya hiciste todos!')+' '+porRed(v)}
  if(!p.num)return'';const u=ult(p.num);if(!u)return'';const m=plan.metas.find(x=>x.id===p.num),q=m&&m.pasos&&m.pasos.find(x=>u.v<x[0]);
  return(p.r||'{v}').replace('{v}',nro(u.v))+(q?' (faltan '+nro(q[0]-u.v)+' para '+nro(q[0])+')':'')+'. '+cambio(p.num)}
 function casilleros(f,t,pi,suelto){return h('form',{class:'casilleros'+(suelto?' suelto':''),onsubmit:e=>{e.preventDefault();const cs=[];
@@ -284,8 +284,8 @@ function tarjeta(m){const pl=v=>(m.pre||'')+nro(v),u=ult(m.id);let c=[];
  if(m.tipo==='finde'){const M=hoy()<'2027'?'2027-01':hoy().slice(0,7);let s=0,ok=0;for(let d=M+'-01';d.slice(0,7)===M;d=mas(d,1))if(fecha(d).getDay()===6){s++;if(hechoDia(d,m.tarea)&&hechoDia(mas(d,1),m.tarea))ok++}
   const de=M<m.todosDesde?m.porMes:s;c=[numero(String(ok),'de '+de+' en '+mesDe(M)),barra(ok/de),h('p',{class:'suave'},m.nota)]}
  if(m.tipo==='videos'){const M=mesVideos(hoy()),v=S.videos[M]||{};
-  c=v.m?[numero(nro(v.h||0),'hechos de '+nro(v.m)+' para '+mesDe(M)),barra((v.h||0)/v.m),h('p',null,mesListo(v)?'¡El mes quedó programado! 🏆':(v.h||0)>=v.m?'¡Todos hechos! Falta terminar de programarlos.':'Faltan hacer '+nro(v.m-(v.h||0))+'.'),redes().map(x=>h('div',{class:'red'},h('p',null,h('strong',null,x.n),' '+nro(enRed(v,x))+' programados de '+nro(v.m)),barra(enRed(v,x)/v.m))),h('p',{class:'dato'},porRed(v)),casilleros(hoy(),{id:'vm'},pideVideos(M),true),h('button',{type:'button',class:'saca',onclick:()=>poner([['videos',M,'m'],null])},'Cambiar cuántos quiero')]
-   :[h('p',null,'¿Cuántos videos querés dejar programados para '+mesDe(M)+'?'),anotar('vm','Cantidad de videos',x=>{if(x>0)poner([['videos',M,'m'],x])})]}
+  c=v.m?[numero(nro(v.h||0),'hechos de '+nro(v.m)+' para '+mesDe(M)),barra((v.h||0)/v.m),h('p',null,mesListo(v)?'¡El mes quedó programado! 🏆':(v.h||0)>=v.m?'¡Ya hiciste todos! 🏆':'Te faltan hacer '+nro(v.m-(v.h||0))+'.'),redes().map(x=>h('div',{class:'red'},h('p',null,h('strong',null,x.n),' '+nro(enRed(v,x))+' programados de '+nro(v.m)),barra(enRed(v,x)/v.m))),h('p',{class:'dato'},porRed(v)),casilleros(hoy(),{id:'vm'},pideVideos(M),true),h('button',{type:'button',class:'saca',onclick:()=>poner([['videos',M,'m'],null])},'Cambiar cuántos quiero')]
+   :[h('p',null,'¿Cuántos videos querés para '+mesDe(M)+'?'),anotar('vm','Cantidad de videos',x=>{if(x>0)poner([['videos',M,'m'],x])})]}
  return h('article',{class:'caja2 meta'+(m.primera?' primera':'')},h('h3',null,m.titulo),c)}
 const verMetas=(g,t)=>()=>[h('h1',{class:'metal',style:'margin-bottom:18px'},t),h('div',{class:'metas'},plan.metas.filter(m=>m.g===g).map(tarjeta))];
 
